@@ -12,7 +12,7 @@ interface AppNavBarProps {
 export const AppNavBar: React.FC<AppNavBarProps> = ({ currentRoute }) => {
   return (
     <View style={styles.navBar}>
-      {/* 1. 品牌首頁 */}
+      {/* 1. 首頁 */}
       <TouchableOpacity
         style={[styles.navItem, currentRoute === 'home' && styles.navItemActive]}
         onPress={() => router.push('/' as any)}
@@ -25,7 +25,7 @@ export const AppNavBar: React.FC<AppNavBarProps> = ({ currentRoute }) => {
           </Svg>
         </View>
         <Text style={[styles.navText, currentRoute === 'home' && styles.navTextActive]}>
-          品牌首頁
+          首頁
         </Text>
       </TouchableOpacity>
 
