@@ -9,22 +9,19 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import Svg, { Path, Circle } from 'react-native-svg';
-import { loadActiveLesson, loadStudentProfile, type StudentProfile } from '../lib/storage';
+import { loadActiveLesson } from '../lib/storage';
 import type { DictationLesson } from '../lib/types';
 import { AppNavBar } from '../components/AppNavBar';
 
 export default function HomeScreen() {
   const [activeLesson, setActiveLesson] = useState<DictationLesson | null>(null);
-  const [profile, setProfile] = useState<StudentProfile>({ name: '樂樂', grade: '小三' });
   const [activeTab, setActiveTab] = useState<'默書' | '筆順' | '溫習筆記'>('默書');
   const [isParentMode, setIsParentMode] = useState<boolean>(true);
 
   useEffect(() => {
     async function loadData() {
       const current = await loadActiveLesson();
-      const stProfile = await loadStudentProfile();
       setActiveLesson(current);
-      setProfile(stProfile);
     }
     loadData();
   }, []);
@@ -87,16 +84,6 @@ export default function HomeScreen() {
               <Text style={styles.largeLogoLetter}>AI</Text>
             </View>
             <Text style={styles.largeBrandName}>AI中文老師</Text>
-          </View>
-
-          <Text style={styles.sloganPrimary}>抄十題，不如識一題</Text>
-          <Text style={styles.sloganSubtitle}>陪小朋友溫書嘅 AI，家長睇得見</Text>
-
-          {/* Student Profile Pill */}
-          <View style={styles.profileChip}>
-            <Text style={styles.profileChipText}>
-              👦 {profile.name} · {profile.grade}
-            </Text>
           </View>
         </View>
 
@@ -366,31 +353,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: '#4B5563',
-  },
-  sloganPrimary: {
-    fontSize: 27,
-    fontWeight: '900',
-    color: '#111111',
-    marginBottom: 8,
-    textAlign: 'center',
-    letterSpacing: 0.5,
-  },
-  sloganSubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  profileChip: {
-    backgroundColor: '#F3F4F6',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 16,
-  },
-  profileChipText: {
-    fontSize: 12,
-    color: '#4B5563',
-    fontWeight: '600',
   },
   pillContainer: {
     flexDirection: 'row',
