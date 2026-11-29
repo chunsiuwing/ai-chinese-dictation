@@ -384,9 +384,6 @@ export default function DictationSetupScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleRow}>
-          <View style={styles.badgeParent}>
-            <Text style={styles.badgeParentText}>家長</Text>
-          </View>
           <Text style={styles.headerTitle}>新增默書</Text>
         </View>
 
@@ -1005,17 +1002,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  badgeParent: {
-    backgroundColor: '#FFF1ED',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  badgeParentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D94824',
   },
   headerTitle: {
     fontSize: 16,

@@ -10,8 +10,6 @@ const KEYS = {
   ACTIVE_LESSON_ID: 'deskmate_active_lesson_id_v1',
   HISTORY: 'deskmate_history_v1',
   WRONG_WORDS: 'deskmate_wrong_words_v1',
-  STUDENT_PROFILE: 'deskmate_student_profile_v1',
-  SETTINGS: 'deskmate_settings_v1',
   PASSAGE_TEXT: 'deskmate_passage_text_v1',
 };
 
@@ -29,17 +27,6 @@ export async function loadCurrentPassageText(): Promise<string> {
   } catch {
     return DEFAULT_PASSAGE_TEXT;
   }
-}
-
-export interface StudentProfile {
-  name: string;
-  grade: string;
-}
-
-export interface AppSettings {
-  language: 'zh-HK' | 'zh-CN';
-  rate: number;
-  mode: 'parent' | 'student';
 }
 
 export async function loadLessons(): Promise<DictationLesson[]> {
@@ -129,33 +116,6 @@ export async function removeWrongWord(word: string): Promise<void> {
   const current = await loadWrongWords();
   const filtered = current.filter((w) => w !== word);
   await AsyncStorage.setItem(KEYS.WRONG_WORDS, JSON.stringify(filtered));
-}
-
-export async function loadStudentProfile(): Promise<StudentProfile> {
-  try {
-    const raw = await AsyncStorage.getItem(KEYS.STUDENT_PROFILE);
-    return raw ? JSON.parse(raw) : { name: '樂樂', grade: '小三' };
-  } catch {
-    return { name: '樂樂', grade: '小三' };
-  }
-}
-
-export async function saveStudentProfile(profile: StudentProfile): Promise<void> {
-  await AsyncStorage.setItem(KEYS.STUDENT_PROFILE, JSON.stringify(profile));
-}
-
-export async function loadAppSettings(): Promise<AppSettings> {
-  try {
-    const raw = await AsyncStorage.getItem(KEYS.SETTINGS);
-    return raw ? JSON.parse(raw) : { language: 'zh-HK', rate: 0.85, mode: 'parent' };
-  } catch {
-    return { language: 'zh-HK', rate: 0.85, mode: 'parent' };
-  }
-}
-
-export async function saveAppSettings(settings: Partial<AppSettings>): Promise<void> {
-  const current = await loadAppSettings();
-  await AsyncStorage.setItem(KEYS.SETTINGS, JSON.stringify({ ...current, ...settings }));
 }
 
 export function getRevisionNoteForLesson(lessonId: string): RevisionNote {

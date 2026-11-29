@@ -234,9 +234,6 @@ export default function DictationSessionScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleContainer}>
-          <View style={styles.badgeStudent}>
-            <Text style={styles.badgeStudentText}>學生</Text>
-          </View>
           <Text style={styles.headerCategory}>AI讀默書</Text>
         </View>
 
@@ -585,17 +582,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  badgeStudent: {
-    backgroundColor: '#EEF4FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  badgeStudentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   headerCategory: {
     fontSize: 16,

@@ -134,9 +134,6 @@ export default function StrokeOrderScreen() {
         </TouchableOpacity>
 
         <View style={styles.headerTitleGroup}>
-          <View style={styles.badgeStudent}>
-            <Text style={styles.badgeStudentText}>學生</Text>
-          </View>
           <Text style={styles.headerTitleText}>筆順</Text>
         </View>
 
@@ -328,17 +325,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  badgeStudent: {
-    backgroundColor: '#EEF4FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  badgeStudentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   headerTitleText: {
     fontSize: 16,

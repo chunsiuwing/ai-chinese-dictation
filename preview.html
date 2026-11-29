@@ -134,15 +134,6 @@
       font-weight: 800;
       color: #111;
     }
-    .tag-role {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 8px;
-    }
-    .tag-parent { background: #FFF1ED; color: #D94824; }
-    .tag-student { background: #EEF4FF; color: #2563EB; }
-
     /* Screen Views */
     .view-screen {
       display: none;
@@ -667,8 +658,7 @@
         <span class="brand-text">AI中文老師</span>
       </div>
       <div style="display: flex; gap: 8px; align-items: center;">
-        <span class="tag-role tag-parent" id="roleTag">家長</span>
-        <button style="border:none; background:#F3F4F6; border-radius:50%; width:28px; height:28px; cursor:pointer;" onclick="toggleRole()">⇄</button>
+        <button style="border:none; background:#F3F4F6; border-radius:50%; width:28px; height:28px; cursor:pointer;" onclick="alert('更多設定')">⋯</button>
       </div>
     </div>
 
@@ -692,7 +682,6 @@
         <!-- Feature 1 Card -->
         <div class="sec-card">
           <div class="card-badge-row">
-            <span class="tag-role tag-parent">家長</span>
             <span style="font-size: 12px; font-weight: 700; color: #374151;">新增默書</span>
           </div>
           <div class="headline-big">默書？影低課本就得</div>
@@ -720,7 +709,6 @@
         <!-- Feature 2 Card -->
         <div class="sec-card">
           <div class="card-badge-row">
-            <span class="tag-role tag-student">學生</span>
             <span style="font-size: 12px; font-weight: 700; color: #374151;">默書練習</span>
           </div>
           <div class="headline-big">AI中文老師 讀，佢寫喺紙上</div>
@@ -734,7 +722,6 @@
         <!-- Feature 3 Card -->
         <div class="sec-card">
           <div class="card-badge-row">
-            <span class="tag-role tag-student">學生</span>
             <span style="font-size: 12px; font-weight: 700; color: #374151;">筆順教學</span>
           </div>
           <div class="headline-big">默書嘅字，一筆一筆學</div>
@@ -746,7 +733,6 @@
       <!-- ================= SCREEN 2: SETUP ================= -->
       <div id="screen-setup" class="view-screen">
         <div class="card-badge-row">
-          <span class="tag-role tag-parent">家長</span>
           <span style="font-size: 14px; font-weight: 800; color: #111;">新增默書</span>
         </div>
         <div class="headline-big">默書？影相或上載文檔就得</div>
@@ -886,7 +872,6 @@
       <div id="screen-dictation" class="view-screen">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
           <div style="display: flex; gap: 6px; align-items: center;">
-            <span class="tag-role tag-student">學生</span>
             <span style="font-size: 15px; font-weight: 800; color: #111;">AI讀默書</span>
           </div>
           <span style="font-size: 12px; color: #6B7280; font-weight: 600;" id="dictPassageTitle">全篇課文逐句默寫</span>
@@ -1041,7 +1026,6 @@
       <div id="screen-stroke" class="view-screen">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
           <div style="display: flex; gap: 6px; align-items: center;">
-            <span class="tag-role tag-student">學生</span>
             <span style="font-size: 15px; font-weight: 800; color: #111;">筆順</span>
           </div>
           <span style="font-size: 12px; color: #6B7280; font-weight: 600;">默書的字</span>
@@ -1355,7 +1339,6 @@
     let currentWordIdx = 1; // start on "溫暖" like frame 8
     let isSlow = false;
     let isPlayingAudio = false;
-    let isParent = true;
 
     // Stroke state
     let CHARS = ['春', '天', '溫', '暖', '花', '園', '蝴', '蝶'];
@@ -1681,13 +1664,6 @@
       if (screenId === 'screen-stroke') {
         renderStrokeView();
       }
-    }
-
-    function toggleRole() {
-      isParent = !isParent;
-      const tag = document.getElementById('roleTag');
-      tag.className = 'tag-role ' + (isParent ? 'tag-parent' : 'tag-student');
-      tag.textContent = isParent ? '家長' : '學生';
     }
 
     // Dictation logic: Whole Passage Sentence-by-Sentence

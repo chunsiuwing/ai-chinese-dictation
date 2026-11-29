@@ -16,7 +16,6 @@ import { AppNavBar } from '../components/AppNavBar';
 export default function HomeScreen() {
   const [activeLesson, setActiveLesson] = useState<DictationLesson | null>(null);
   const [activeTab, setActiveTab] = useState<'默書' | '筆順' | '溫習筆記'>('默書');
-  const [isParentMode, setIsParentMode] = useState<boolean>(true);
 
   useEffect(() => {
     async function loadData() {
@@ -39,21 +38,6 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.topRightIcons}>
-          {/* Mode Switcher Badge */}
-          <TouchableOpacity
-            style={[styles.roleBadge, isParentMode ? styles.parentBadge : styles.studentBadge]}
-            onPress={() => setIsParentMode((prev) => !prev)}
-          >
-            <Text
-              style={[
-                styles.roleBadgeText,
-                isParentMode ? styles.parentBadgeText : styles.studentBadgeText,
-              ]}
-            >
-              {isParentMode ? '家長' : '學生'}
-            </Text>
-          </TouchableOpacity>
-
           {/* Search Icon */}
           <TouchableOpacity style={styles.iconBtn}>
             <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth={2}>
@@ -113,9 +97,6 @@ export default function HomeScreen() {
         {/* Feature 1 Card: 默書？影低課本就得 */}
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
-            <View style={styles.badgeParent}>
-              <Text style={styles.badgeParentText}>家長</Text>
-            </View>
             <Text style={styles.cardHeaderTitle}>新增默書</Text>
           </View>
 
@@ -163,9 +144,6 @@ export default function HomeScreen() {
         {/* Feature 2 Card: AI中文老師 讀，佢寫喺紙上 */}
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
-            <View style={styles.badgeStudent}>
-              <Text style={styles.badgeStudentText}>學生</Text>
-            </View>
             <Text style={styles.cardHeaderTitle}>即時默書練習</Text>
           </View>
 
@@ -201,9 +179,6 @@ export default function HomeScreen() {
         {/* Feature 3 Card: 默書嘅字，一筆一筆學 */}
         <View style={styles.sectionCard}>
           <View style={styles.cardHeaderRow}>
-            <View style={styles.badgeStudent}>
-              <Text style={styles.badgeStudentText}>學生</Text>
-            </View>
             <Text style={styles.cardHeaderTitle}>筆順教學</Text>
           </View>
 
@@ -285,27 +260,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  roleBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  parentBadge: {
-    backgroundColor: '#FFF1EC',
-  },
-  studentBadge: {
-    backgroundColor: '#EEF4FF',
-  },
-  roleBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  parentBadgeText: {
-    color: '#D94824',
-  },
-  studentBadgeText: {
-    color: '#2563EB',
   },
   iconBtn: {
     width: 36,
@@ -406,28 +360,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginBottom: 10,
-  },
-  badgeParent: {
-    backgroundColor: '#FFF1ED',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  badgeParentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#D94824',
-  },
-  badgeStudent: {
-    backgroundColor: '#EEF4FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-  },
-  badgeStudentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   cardHeaderTitle: {
     fontSize: 14,
