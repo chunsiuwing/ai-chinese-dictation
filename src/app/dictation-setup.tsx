@@ -19,6 +19,7 @@ import {
   extractTextFromDocx,
   extractTextFromPdf,
   analyzeChinesePassage,
+  decodeUtf8Text,
   readUriAsArrayBuffer,
   type RecognizedPassage,
 } from '../lib/passageParser';
@@ -238,12 +239,9 @@ export default function DictationSetupScreen() {
   const handleUploadDocument = async () => {
     try {
       const res = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/pdf',
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          'application/msword',
-          'text/plain',
-        ],
+        // Accept every file so Android providers that report
+        // `application/octet-stream` do not grey out valid documents.
+        type: '*/*',
         copyToCacheDirectory: true,
         multiple: false,
       });
@@ -251,19 +249,36 @@ export default function DictationSetupScreen() {
       if (res.canceled || !res.assets?.[0]) return;
 
       const asset = res.assets[0];
-      const fileName = asset.name.toLowerCase();
+      const fileName = (asset.name || 'document').toLowerCase();
+      const mimeType = (asset.mimeType || '').toLowerCase();
       setIsAnalyzing(true);
+
+      const isPdf = fileName.endsWith('.pdf') || mimeType === 'application/pdf';
+      const isWord =
+        /\.(docx|docm|dotx|dotm)$/.test(fileName) ||
+        fileName.endsWith('.doc') ||
+        mimeType.includes('wordprocessingml') ||
+        mimeType === 'application/msword';
+      const isText =
+        fileName.endsWith('.txt') ||
+        fileName.endsWith('.md') ||
+        mimeType.startsWith('text/');
+
+      if (!isPdf && !isWord && !isText) {
+        throw new Error(
+          '只支援 PDF、Word（.docx / .doc）或純文字檔。請揀選正確嘅課文檔案。',
+        );
+      }
 
       let extractedText = '';
       const buffer = await readUriAsArrayBuffer(asset.uri, (asset as any).file);
 
-      if (fileName.endsWith('.docx') || fileName.endsWith('.doc')) {
+      if (isWord) {
         extractedText = await extractTextFromDocx(buffer);
-      } else if (fileName.endsWith('.pdf')) {
+      } else if (isPdf) {
         extractedText = await extractTextFromPdf(buffer);
       } else {
-        const textDecoder = new TextDecoder('utf-8', { fatal: false });
-        extractedText = textDecoder.decode(buffer);
+        extractedText = decodeUtf8Text(buffer);
       }
 
       if (!extractedText.trim()) {
@@ -276,6 +291,7 @@ export default function DictationSetupScreen() {
       saveCurrentPassageText(extractedText);
       setRecognizedResult(recognized);
     } catch (err) {
+      console.error('[upload] failed:', err);
       Alert.alert('上載失敗', (err as Error).message);
     } finally {
       setIsAnalyzing(false);

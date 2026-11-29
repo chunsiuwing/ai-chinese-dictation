@@ -1,5 +1,7 @@
 import JSZip from 'jszip';
-import pako from 'pako';
+import { Platform } from 'react-native';
+import { extractTextFromLegacyDoc } from './docExtract';
+import { extractTextFromPdfBytes } from './pdfExtract';
 import type { DictationLesson } from './types';
 
 export interface RecognizedPassage {
@@ -15,6 +17,57 @@ export interface RecognizedPassage {
   allWords: string[];
   allCharacters: string[];
   generatedLesson: DictationLesson;
+}
+
+/** Hermes does not always provide TextDecoder, so fall back to a small UTF-8 reader. */
+export function decodeUtf8Text(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  if (typeof TextDecoder !== 'undefined') {
+    try {
+      return new TextDecoder('utf-8').decode(bytes).replace(/^\uFEFF/, '');
+    } catch {
+      // Fall through to the manual decoder.
+    }
+  }
+
+  let out = '';
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if (b0 >= 0xc0 && b0 < 0xe0 && i < bytes.length) {
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | (bytes[i++] & 0x3f));
+    } else if (b0 >= 0xe0 && b0 < 0xf0 && i + 1 < bytes.length) {
+      out += String.fromCharCode(
+        ((b0 & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f),
+      );
+    } else if (b0 >= 0xf0 && i + 2 < bytes.length) {
+      const codePoint =
+        ((b0 & 0x07) << 18) |
+        ((bytes[i++] & 0x3f) << 12) |
+        ((bytes[i++] & 0x3f) << 6) |
+        (bytes[i++] & 0x3f);
+      out += String.fromCodePoint(codePoint);
+    } else {
+      out += '\uFFFD';
+    }
+  }
+  return out.replace(/^\uFEFF/, '');
+}
+
+function decodeXmlEntities(text: string): string {
+  return text.replace(/&(#x?[0-9a-fA-F]+|amp|lt|gt|quot|apos);/g, (match, entity: string) => {
+    if (entity === 'amp') return '&';
+    if (entity === 'lt') return '<';
+    if (entity === 'gt') return '>';
+    if (entity === 'quot') return '"';
+    if (entity === 'apos') return "'";
+    const code = entity[1] === 'x' || entity[1] === 'X'
+      ? parseInt(entity.slice(2), 16)
+      : parseInt(entity.slice(1), 10);
+    return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+  });
 }
 
 // Common Primary Chinese vocabulary keywords
@@ -44,22 +97,40 @@ export async function readUriAsArrayBuffer(uri: string, fileObj?: any): Promise<
     return await fileObj.arrayBuffer();
   }
 
-  // Try standard fetch
+  // On iOS/Android `fetch` and XHR cannot read file:// or content:// URIs,
+  // so read the picked document through expo-file-system instead.
+  if (Platform.OS !== 'web' && !/^https?:/i.test(uri)) {
+    try {
+      const { File } = await import('expo-file-system');
+      const file = new File(uri);
+      const bytes = await file.bytes();
+      if (bytes.byteLength > 0) {
+        return bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ) as ArrayBuffer;
+      }
+    } catch {
+      // Fall through to the web implementations below.
+    }
+  }
+
+  // Try standard fetch (web blob:, http(s): and Expo web file handles)
   try {
     const res = await fetch(uri);
     if (res.ok) {
       return await res.arrayBuffer();
     }
   } catch {
-    // Fall back to XHR for local file:// or content:// URIs on Android/iOS
+    // Fall back to XHR for blob URLs on older browsers
   }
 
-  // XHR fallback for React Native content:// and file://
+  // XHR fallback
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.onload = () => {
-      if (xhr.status === 200 || xhr.status === 0) {
-        resolve(xhr.response as ArrayBuffer);
+      if ((xhr.status === 200 || xhr.status === 0) && xhr.response instanceof ArrayBuffer) {
+        resolve(xhr.response);
       } else {
         reject(new Error(`讀取文檔失敗 (HTTP ${xhr.status})`));
       }
@@ -84,17 +155,23 @@ export async function extractTextFromDocx(
     const documentXml = await zip.file('word/document.xml')?.async('text');
 
     if (documentXml) {
-      const paragraphRegex = /<w:p[\s>][\s\S]*?<\/w:p>/g;
-      const textTagRegex = /<w:t[^>]*>([\s\S]*?)<\/w:t>/g;
+      const paragraphRegex = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
+      const tokenRegex =
+        /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>|<w:tab(?:\s[^>]*)?\/>|<w:br(?:\s[^>]*)?\/>|<w:cr(?:\s[^>]*)?\/>/g;
 
       const paragraphs: string[] = [];
-      const pMatches = documentXml.match(paragraphRegex) || [documentXml];
+      const pMatches = documentXml.match(paragraphRegex) || [];
 
       for (const p of pMatches) {
         let pText = '';
-        let match: RegExpExecArray | null;
-        while ((match = textTagRegex.exec(p)) !== null) {
-          pText += match[1];
+        for (const token of p.matchAll(tokenRegex)) {
+          if (token[1] !== undefined) {
+            pText += decodeXmlEntities(token[1]);
+          } else if (token[0].startsWith('<w:tab')) {
+            pText += '\t';
+          } else {
+            pText += '\n';
+          }
         }
         if (pText.trim()) {
           paragraphs.push(pText.trim());
@@ -103,6 +180,14 @@ export async function extractTextFromDocx(
 
       if (paragraphs.length > 0) {
         return paragraphs.join('\n');
+      }
+
+      // Some documents wrap text outside of <w:p> (e.g. text boxes).
+      const looseText = Array.from(documentXml.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g))
+        .map((m) => decodeXmlEntities(m[1]))
+        .join('');
+      if (looseText.trim()) {
+        return looseText.trim();
       }
     }
   } catch {
@@ -117,9 +202,12 @@ export async function extractTextFromDocx(
       ? new Uint8Array(Array.from(data).map((c) => c.charCodeAt(0)))
       : new Uint8Array(data);
 
+  const legacyText = extractTextFromLegacyDoc(uint8);
+  if (legacyText) return legacyText;
+
   const recoveredWords: string[] = [];
-  // Scan consecutive 2-byte UTF-16 LE Chinese characters
-  for (let i = 0; i < uint8.length - 1; i += 2) {
+  // Last-resort scan for consecutive 2-byte UTF-16 LE Chinese characters
+  for (let i = 0; i < uint8.length - 1; i += 1) {
     const code = uint8[i] | (uint8[i + 1] << 8);
     if (
       (code >= 0x4e00 && code <= 0x9fa5) ||
@@ -140,104 +228,16 @@ export async function extractTextFromDocx(
 }
 
 /**
- * Extracts plain text from a PDF file with Flate stream decompression & hex decoding
+ * Extracts plain text from a PDF file (see pdfExtract.ts).
  */
 export async function extractTextFromPdf(data: ArrayBuffer | Uint8Array): Promise<string> {
   const uint8 = data instanceof Uint8Array ? data : new Uint8Array(data);
-
-  // Convert binary to latin1 string for stream pattern matching
-  let binaryString = '';
-  for (let i = 0; i < uint8.length; i++) {
-    binaryString += String.fromCharCode(uint8[i]);
-  }
-
-  const streamRegex = /stream[\r\n]+([\s\S]*?)[\r\n]+endstream/g;
-  let match: RegExpExecArray | null;
-  const extractedLines: string[] = [];
-
-  while ((match = streamRegex.exec(binaryString)) !== null) {
-    const rawChunk = match[1];
-    const chunkBytes = new Uint8Array(rawChunk.length);
-    for (let i = 0; i < rawChunk.length; i++) {
-      chunkBytes[i] = rawChunk.charCodeAt(i);
-    }
-
-    let decompressedStr = '';
-    // Decompress FlateDecode streams using pako
-    try {
-      const inflated = pako.inflate(chunkBytes);
-      decompressedStr = String.fromCharCode.apply(null, inflated as any);
-    } catch {
-      try {
-        const rawInflated = pako.inflateRaw(chunkBytes);
-        decompressedStr = String.fromCharCode.apply(null, rawInflated as any);
-      } catch {
-        decompressedStr = rawChunk;
-      }
-    }
-
-    // 1. Decode UTF-16 BE Hex Blocks: <7b2c4e03...>
-    const hexBlocks = decompressedStr.match(/<([0-9a-fA-F\s]+)>/g) || [];
-    for (const hexB of hexBlocks) {
-      const cleanHex = hexB.replace(/[<>\s]/g, '');
-      let line = '';
-      for (let j = 0; j < cleanHex.length; j += 4) {
-        const code = cleanHex.slice(j, j + 4);
-        if (code.length === 4) {
-          const charCode = parseInt(code, 16);
-          if (charCode > 31) {
-            line += String.fromCharCode(charCode);
-          }
-        }
-      }
-      if (line.trim()) {
-        extractedLines.push(line.trim());
-      }
-    }
-
-    // 2. Decode Text Literal Blocks: (...) Tj
-    const literalMatches = decompressedStr.match(/\(([^)]+)\)\s*(?:Tj|TJ|')/g) || [];
-    for (const lit of literalMatches) {
-      const textMatch = lit.match(/\(([^)]+)\)/);
-      if (textMatch && textMatch[1].trim()) {
-        const unescaped = textMatch[1].replace(/\\([()\\])/g, '$1');
-        if (/[\u4e00-\u9fa5]/.test(unescaped) || unescaped.length >= 2) {
-          extractedLines.push(unescaped.trim());
-        }
-      }
-    }
-  }
-
-  const result = extractedLines.join('\n').trim();
-  if (result.length >= 6) {
-    return result;
-  }
-
-  // Fallback: search raw binary for any UTF-16 BE Chinese characters
-  const fallbackChars: string[] = [];
-  for (let i = 0; i < uint8.length - 1; i += 2) {
-    const code = (uint8[i] << 8) | uint8[i + 1];
-    if (
-      (code >= 0x4e00 && code <= 0x9fa5) ||
-      code === 0x3002 ||
-      code === 0xff0c ||
-      code === 0x300a ||
-      code === 0x300b
-    ) {
-      fallbackChars.push(String.fromCharCode(code));
-    }
-  }
-
-  if (fallbackChars.length >= 10) {
-    return fallbackChars.join('');
-  }
-
-  throw new Error('未能在 PDF 中識別到中文文字（可能是純掃描圖片 PDF），建議使用文字貼上或拍攝照片。');
+  return extractTextFromPdfBytes(uint8);
 }
 
 /**
- * Intelligently analyzes Chinese text, extracting passage title, vocabulary, context sentences,
- * and generates matching dictation, stroke, mock exam, and revision note objects.
+ * Intelligently analyzes Chinese text, extracting passage title, vocabulary,
+ * context sentences and a matching dictation lesson.
  */
 export function analyzeChinesePassage(
   rawText: string,
