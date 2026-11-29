@@ -1031,6 +1031,18 @@
           <span style="font-size: 12px; color: #6B7280; font-weight: 600;">默書的字</span>
         </div>
 
+        <!-- Search any word for stroke order -->
+        <div style="background:#FFF; border:1px solid #E5E7EB; border-radius:14px; padding:10px; margin-bottom:10px;">
+          <div style="font-size:12px; font-weight:800; color:#111; margin-bottom:6px;">🔍 想查邊個字？輸入字詞即睇筆順</div>
+          <div style="display:flex; gap:6px;">
+            <input id="strokeSearchInput" type="text" maxlength="12" placeholder="例如：溫暖、蝴蝶、春天"
+              style="flex:1; height:38px; border:1.5px solid #D1D5DB; border-radius:10px; padding:0 10px; font-size:14px; outline:none;"
+              onkeydown="if(event.key==='Enter'){searchStrokeWord();}" />
+            <button onclick="searchStrokeWord()" style="background:#111; color:#FFF; border:none; border-radius:10px; padding:0 14px; font-size:13px; font-weight:800; cursor:pointer;">查筆順</button>
+          </div>
+          <div id="strokeSearchNote" style="font-size:11px; color:#9CA3AF; margin-top:6px;">支援單字或詞語，每個字都可以獨立睇筆順</div>
+        </div>
+
         <!-- Character Tabs -->
         <div class="char-strip" id="charStripContainer">
           <!-- Populated by JS -->
@@ -1828,6 +1840,73 @@
     }
 
     // Stroke logic
+    const CHAR_INFO = {
+      春: { jyutping: 'ceon1', pinyin: 'chūn', radical: '日' },
+      天: { jyutping: 'tin1', pinyin: 'tiān', radical: '大' },
+      溫: { jyutping: 'wan1', pinyin: 'wēn', radical: '水' },
+      暖: { jyutping: 'nyun5', pinyin: 'nuǎn', radical: '日' },
+      花: { jyutping: 'faa1', pinyin: 'huā', radical: '艸' },
+      園: { jyutping: 'jyun4', pinyin: 'yuán', radical: '囗' },
+      蝴: { jyutping: 'wu4', pinyin: 'hú', radical: '虫' },
+      蝶: { jyutping: 'dip6', pinyin: 'dié', radical: '虫' }
+    };
+
+    function updateCharMeta(char) {
+      const info = CHAR_INFO[char];
+      const data = STROKE_DB[char];
+      const count = data && data.strokes ? data.strokes.length : 0;
+      const pronounce = document.getElementById('charPronounce');
+      const meta = document.getElementById('charMeta');
+      if (pronounce) {
+        pronounce.textContent = info
+          ? `🔊 粵語: ${info.jyutping} · 國語: ${info.pinyin}`
+          : `🔊 點擊朗讀「${char}」`;
+      }
+      if (meta) {
+        meta.textContent = info ? `部首: ${info.radical} · 共 ${count} 畫` : `共 ${count} 畫`;
+      }
+    }
+
+    async function ensureStrokeData(char) {
+      const existing = STROKE_DB[char];
+      if (existing && existing.strokes && existing.strokes.length) return existing;
+      try {
+        const res = await fetch('https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/' + encodeURIComponent(char) + '.json');
+        if (!res.ok) return null;
+        const json = await res.json();
+        if (!json.strokes || !json.strokes.length) return null;
+        STROKE_DB[char] = { strokes: json.strokes };
+        return STROKE_DB[char];
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function searchStrokeWord() {
+      const input = document.getElementById('strokeSearchInput');
+      const note = document.getElementById('strokeSearchNote');
+      const raw = (input.value || '').trim();
+      const chars = Array.from(raw).filter(ch => /[㐀-鿿豈-﫿]/.test(ch));
+
+      if (!chars.length) {
+        note.textContent = '請輸入中文字，例如：溫暖';
+        note.style.color = '#DC2626';
+        return;
+      }
+
+      const unique = Array.from(new Set(chars));
+      CHARS = [...unique, ...CHARS.filter(c => !unique.includes(c))];
+      currentChar = unique[0];
+      note.textContent = `正在顯示「${raw}」${unique.length > 1 ? '，逐字點選下方睇筆順' : ''}`;
+      note.style.color = '#2563EB';
+
+      initCharTabs();
+      await ensureStrokeData(currentChar);
+      updateCharMeta(currentChar);
+      currentStrokeIdx = 0;
+      renderStrokeView();
+    }
+
     function initCharTabs() {
       const container = document.getElementById('charStripContainer');
       container.innerHTML = CHARS.map(c => `
@@ -1835,13 +1914,16 @@
       `).join('');
     }
 
-    function selectChar(char, el) {
+    async function selectChar(char, el) {
       currentChar = char;
       document.querySelectorAll('.char-tab').forEach(t => t.classList.remove('active'));
       if (el) el.classList.add('active');
 
       if (autoPlayTimer) clearInterval(autoPlayTimer);
       document.getElementById('demoBtn').textContent = '示範 ▶️';
+
+      await ensureStrokeData(char);
+      updateCharMeta(char);
 
       const data = STROKE_DB[char];
       currentStrokeIdx = (char === '暖' && data && data.strokes.length >= 8) ? 7 : 0;
@@ -1850,7 +1932,13 @@
 
     function renderStrokeView() {
       const data = STROKE_DB[currentChar];
-      if (!data || !data.strokes) return;
+      if (!data || !data.strokes || !data.strokes.length) {
+        document.getElementById('strokesGroup').innerHTML = '';
+        document.getElementById('filmstripContainer').innerHTML = '';
+        document.getElementById('strokeStepLabel').innerHTML =
+          `暫時搵唔到「${currentChar}」嘅筆順資料，請檢查網絡後再試。`;
+        return;
+      }
 
       const strokes = data.strokes;
       const total = strokes.length;
@@ -2034,6 +2122,7 @@
     // Initial setup
     initChecklist();
     initCharTabs();
+    updateCharMeta(currentChar);
     renderStrokeView();
   </script>
 </body>
