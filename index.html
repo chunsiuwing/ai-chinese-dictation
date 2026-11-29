@@ -23,43 +23,6 @@
       min-height: 100vh;
       padding: 20px 10px;
     }
-    .preview-header {
-      text-align: center;
-      margin-bottom: 16px;
-    }
-    .preview-header h1 {
-      font-size: 20px;
-      font-weight: 800;
-      color: #111827;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .screen-nav-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 16px;
-      max-width: 500px;
-    }
-    .nav-tab-btn {
-      background: #FFFFFF;
-      border: 1px solid #D1D5DB;
-      padding: 6px 14px;
-      border-radius: 20px;
-      font-size: 13px;
-      font-weight: 700;
-      color: #4B5563;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .nav-tab-btn:hover, .nav-tab-btn.active {
-      background: #111111;
-      border-color: #111111;
-      color: #FFFFFF;
-    }
     /* Phone Shell */
     .phone-mockup {
       width: 390px;
@@ -625,19 +588,6 @@
   </style>
 </head>
 <body>
-
-  <div class="preview-header">
-    <h1><span class="logo-badge" style="width:34px; height:34px; font-size:14px;">AI</span> AI中文老師 默書 App</h1>
-    <p style="font-size: 12px; color: #4B5563; margin-top: 4px;">廣東話真人朗讀 · 米字格紅筆筆順 · 手指手寫</p>
-  </div>
-
-  <!-- Screen Switcher Tabs -->
-  <div class="screen-nav-bar">
-    <button class="nav-tab-btn active" onclick="switchScreen('screen-home', this)">1. 首頁</button>
-    <button class="nav-tab-btn" onclick="switchScreen('screen-setup', this)">2. 影低課本(設定)</button>
-    <button class="nav-tab-btn" onclick="switchScreen('screen-dictation', this)">3. AI中文老師讀(默書)</button>
-    <button class="nav-tab-btn" onclick="switchScreen('screen-stroke', this)">4. 米字格筆順(學字)</button>
-  </div>
 
   <!-- Mobile Phone Mockup -->
   <div class="phone-mockup">
@@ -1916,23 +1866,6 @@ function extractPdfTextFromBytes(data) {
       document.querySelectorAll('.view-screen').forEach(s => s.classList.remove('active'));
       const targetScreen = document.getElementById(screenId);
       if (targetScreen) targetScreen.classList.add('active');
-
-      // Sync top tabs
-      document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
-      if (btnEl) {
-        btnEl.classList.add('active');
-      } else {
-        const mapTab = {
-          'screen-home': 0,
-          'screen-setup': 1,
-          'screen-dictation': 2,
-          'screen-stroke': 3
-        };
-        const topTabs = document.querySelectorAll('.nav-tab-btn');
-        if (mapTab[screenId] !== undefined && topTabs[mapTab[screenId]]) {
-          topTabs[mapTab[screenId]].classList.add('active');
-        }
-      }
 
       // Sync in-app bottom navigation items
       document.querySelectorAll('.inapp-nav-item').forEach(item => item.classList.remove('active'));
