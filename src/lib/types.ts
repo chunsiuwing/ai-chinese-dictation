@@ -46,36 +46,6 @@ export interface DictationRecord {
   speechMode: string;
 }
 
-export interface RevisionNoteSection {
-  title: string;
-  content: string;
-  items?: { term: string; explanation: string; example?: string }[];
-}
-
-export interface RevisionNote {
-  id: string;
-  lessonId: string;
-  title: string;
-  grade: string;
-  summary: string;
-  vocabulary: {
-    word: string;
-    jyutping: string;
-    pinyin: string;
-    radical: string;
-    strokes: number;
-    meaning: string;
-    collocation: string;
-    commonErrorNote?: string;
-  }[];
-  strokeTraps: {
-    char: string;
-    warning: string;
-    correctRule: string;
-  }[];
-  samplePassage: string;
-}
-
 /* =========================================================================
    Legacy Types for existing modules
    ========================================================================= */

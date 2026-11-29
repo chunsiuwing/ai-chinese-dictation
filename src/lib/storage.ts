@@ -1,9 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DictationLesson, RevisionNote } from './types';
-import {
-  DEFAULT_LESSONS,
-  DEFAULT_REVISION_NOTES,
-} from './data/defaultLessons';
+import type { DictationLesson } from './types';
+import { DEFAULT_LESSONS } from './data/defaultLessons';
 
 const KEYS = {
   LESSONS: 'deskmate_lessons_v1',
@@ -118,56 +115,16 @@ export async function removeWrongWord(word: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.WRONG_WORDS, JSON.stringify(filtered));
 }
 
-export function getRevisionNoteForLesson(lessonId: string): RevisionNote {
-  return (
-    DEFAULT_REVISION_NOTES[lessonId] ?? {
-      id: 'note_' + lessonId,
-      lessonId,
-      title: '課文溫習筆記',
-      grade: '小三中文',
-      summary: '本單元包含重要生字詞與造句練習，適合測驗前全面溫習。',
-      vocabulary: [],
-      strokeTraps: [],
-      samplePassage: '',
-    }
-  );
-}
-
-const CUSTOM_NOTES_KEY = 'deskmate_custom_notes_v1';
-
-export async function saveRevisionNote(note: RevisionNote): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(CUSTOM_NOTES_KEY);
-    const notesMap: Record<string, RevisionNote> = raw ? JSON.parse(raw) : {};
-    notesMap[note.lessonId] = note;
-    await AsyncStorage.setItem(CUSTOM_NOTES_KEY, JSON.stringify(notesMap));
-  } catch {
-    // ignore
-  }
-}
-
-export async function loadCustomRevisionNotes(): Promise<Record<string, RevisionNote>> {
-  try {
-    const raw = await AsyncStorage.getItem(CUSTOM_NOTES_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
 export async function saveImportedLesson(
   lesson: DictationLesson,
-  note?: RevisionNote,
+  passageText?: string,
 ): Promise<void> {
   const currentLessons = await loadLessons();
   const updated = [lesson, ...currentLessons.filter((l) => l.id !== lesson.id)];
   await saveLessons(updated);
   await saveActiveLessonId(lesson.id);
 
-  if (note) {
-    await saveRevisionNote(note);
-    if (note.samplePassage) {
-      await saveCurrentPassageText(note.samplePassage);
-    }
+  if (passageText) {
+    await saveCurrentPassageText(passageText);
   }
 }

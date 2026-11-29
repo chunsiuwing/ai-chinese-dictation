@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import pako from 'pako';
-import type { DictationLesson, RevisionNote } from './types';
+import type { DictationLesson } from './types';
 
 export interface RecognizedPassage {
   title: string;
@@ -15,7 +15,6 @@ export interface RecognizedPassage {
   allWords: string[];
   allCharacters: string[];
   generatedLesson: DictationLesson;
-  generatedNote: RevisionNote;
 }
 
 // Common Primary Chinese vocabulary keywords
@@ -351,33 +350,6 @@ export function analyzeChinesePassage(
     words: wordsWithSentences,
   };
 
-  // 6. Generate RevisionNote
-  const generatedNote: RevisionNote = {
-    id: `note_up_${Date.now()}`,
-    lessonId,
-    title: `${title} 溫習重點筆記`,
-    grade: '小學中文',
-    summary:
-      cleanedText.length > 120
-        ? cleanedText.slice(0, 110) + '……'
-        : cleanedText,
-    vocabulary: wordsWithSentences.map((w) => ({
-      word: w.word,
-      jyutping: '',
-      pinyin: '',
-      radical: '中',
-      strokes: w.word.length * 6,
-      meaning: `課文重要詞彙，出現於「${w.sentence}」。`,
-      collocation: `${w.word}運用`,
-    })),
-    strokeTraps: wordsWithSentences.slice(0, 3).map((w) => ({
-      char: w.word[0],
-      warning: `注意「${w.word[0]}」字形筆順規範！`,
-      correctRule: `書寫「${w.word}」時需按標準筆畫先外後內、先橫後豎。`,
-    })),
-    samplePassage: cleanedText.slice(0, 300),
-  };
-
   // Collect all unique Chinese characters from the passage
   const allCharacters = Array.from(
     new Set(Array.from(cleanedText).filter((c) => /[\u4e00-\u9fa5]/.test(c))),
@@ -399,6 +371,5 @@ export function analyzeChinesePassage(
     allWords,
     allCharacters,
     generatedLesson,
-    generatedNote,
   };
 }

@@ -288,11 +288,10 @@ export default function DictationSetupScreen() {
   const handleApplyRecognized = async (result: RecognizedPassage) => {
     await saveImportedLesson(
       result.generatedLesson,
-      result.generatedNote,
+      result.passageText,
     );
     setLesson(result.generatedLesson);
     setCurrentPassageText(result.passageText);
-    saveCurrentPassageText(result.passageText);
 
     const initialMap: Record<string, boolean> = {};
     result.generatedLesson.words.forEach((w) => {

@@ -15,7 +15,7 @@ import { AppNavBar } from '../components/AppNavBar';
 
 export default function HomeScreen() {
   const [activeLesson, setActiveLesson] = useState<DictationLesson | null>(null);
-  const [activeTab, setActiveTab] = useState<'默書' | '筆順' | '溫習筆記'>('默書');
+  const [activeTab, setActiveTab] = useState<'默書' | '筆順'>('默書');
 
   useEffect(() => {
     async function loadData() {
@@ -71,9 +71,9 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* 3 Feature Pills: 默書 | 筆順 | 溫習筆記 */}
+        {/* 2 Feature Pills: 默書 | 筆順 */}
         <View style={styles.pillContainer}>
-          {(['默書', '筆順', '溫習筆記'] as const).map((tab) => {
+          {(['默書', '筆順'] as const).map((tab) => {
             const isCurrent = activeTab === tab;
             return (
               <TouchableOpacity
@@ -83,7 +83,6 @@ export default function HomeScreen() {
                   setActiveTab(tab);
                   if (tab === '默書') router.push('/dictation-setup' as any);
                   if (tab === '筆順') router.push('/stroke-order' as any);
-                  if (tab === '溫習筆記') router.push('/revision-notes' as any);
                 }}
               >
                 <Text style={[styles.featurePillText, isCurrent && styles.featurePillTextActive]}>

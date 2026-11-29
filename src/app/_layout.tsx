@@ -17,7 +17,6 @@ export default function RootLayout() {
         <Stack.Screen name="dictation-setup" />
         <Stack.Screen name="dictation" />
         <Stack.Screen name="stroke-order" />
-        <Stack.Screen name="revision-notes" />
       </Stack>
     </SafeAreaProvider>
   );
