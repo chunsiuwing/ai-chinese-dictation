@@ -118,7 +118,7 @@ export function getCharacterMeta(char: string) {
   return (
     CHAR_META[char] ?? {
       strokes: 0,
-      radical: '中',
+      radical: '—',
       pinyin: '',
       jyutping: '',
     }

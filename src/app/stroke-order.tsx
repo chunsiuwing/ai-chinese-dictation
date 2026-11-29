@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -26,6 +27,10 @@ export default function StrokeOrderScreen() {
   const [currentStrokeIndex, setCurrentStrokeIndex] = useState<number>(7); // Default to 8th stroke like frame 13
   const [isAutoPlaying, setIsAutoPlaying] = useState<boolean>(false);
   const [mode, setMode] = useState<'learn' | 'write'>('learn');
+  const [searchText, setSearchText] = useState<string>('');
+  const [searchedWord, setSearchedWord] = useState<string>('');
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [isLoadingStroke, setIsLoadingStroke] = useState<boolean>(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -34,14 +39,41 @@ export default function StrokeOrderScreen() {
     if (timerRef.current) clearInterval(timerRef.current);
     setIsAutoPlaying(false);
 
+    setIsLoadingStroke(true);
     const data = await getCharacterStrokeData(char);
     setStrokeData(data);
+    setIsLoadingStroke(false);
     // If '暖', start at 8th stroke (index 7) as in video frame 13, else start at index 0
     if (char === '暖' && data && data.strokes.length >= 8) {
       setCurrentStrokeIndex(7);
     } else {
       setCurrentStrokeIndex(0);
     }
+  };
+
+  /**
+   * 輸入字詞查筆順：抽出中文字，逐字顯示筆順
+   */
+  const handleSearchWord = async () => {
+    const raw = searchText.trim();
+    const chars = Array.from(raw).filter((ch) => /[\u3400-\u9FFF\uF900-\uFAFF]/.test(ch));
+
+    if (chars.length === 0) {
+      setSearchError('請輸入中文字，例如：溫暖');
+      return;
+    }
+
+    const uniqueChars = Array.from(new Set(chars));
+    setSearchError(null);
+    setSearchedWord(raw);
+
+    // 查詢的字放最前，其餘課文生字保留在後面方便切換
+    setCharList((prev) => [
+      ...uniqueChars,
+      ...prev.filter((c) => !uniqueChars.includes(c)),
+    ]);
+
+    await loadChar(uniqueChars[0]);
   };
 
   useEffect(() => {
@@ -122,6 +154,9 @@ export default function StrokeOrderScreen() {
   const isFinished = currentStrokeIndex >= totalStrokes;
   const meta = getCharacterMeta(selectedChar);
   const strokeName = getStrokeName(selectedChar, Math.min(currentStrokeIndex, totalStrokes - 1));
+  const searchedChars = Array.from(
+    new Set(Array.from(searchedWord).filter((ch) => /[\u3400-\u9FFF\uF900-\uFAFF]/.test(ch)))
+  );
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
@@ -148,6 +183,44 @@ export default function StrokeOrderScreen() {
         <View style={styles.titleSection}>
           <Text style={styles.bigTitle}>默書嘅字，一筆一筆學</Text>
           <Text style={styles.subtitle}>睇清楚每一筆，再用手指寫一次</Text>
+        </View>
+
+        {/* 輸入字詞查筆順 */}
+        <View style={styles.searchCard}>
+          <Text style={styles.searchLabel}>🔍 想查邊個字？輸入字詞即睇筆順</Text>
+          <View style={styles.searchRow}>
+            <TextInput
+              style={styles.searchInput}
+              value={searchText}
+              onChangeText={(text) => {
+                setSearchText(text);
+                if (searchError) setSearchError(null);
+              }}
+              placeholder="例如：溫暖、蝴蝶、春天"
+              placeholderTextColor="#9CA3AF"
+              returnKeyType="search"
+              onSubmitEditing={handleSearchWord}
+              maxLength={12}
+            />
+            <TouchableOpacity
+              style={styles.searchBtn}
+              onPress={handleSearchWord}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.searchBtnText}>查筆順</Text>
+            </TouchableOpacity>
+          </View>
+
+          {searchError ? (
+            <Text style={styles.searchErrorText}>{searchError}</Text>
+          ) : searchedChars.length > 0 ? (
+            <Text style={styles.searchResultText}>
+              正在顯示「{searchedWord}」
+              {searchedChars.length > 1 ? '，逐字點選下方睇筆順' : ''}
+            </Text>
+          ) : (
+            <Text style={styles.searchHintText}>支援單字或詞語，每個字都可以獨立睇筆順</Text>
+          )}
         </View>
 
         {/* Character Selector Horizontal Strip (Frame 11 & 13) */}
@@ -193,13 +266,17 @@ export default function StrokeOrderScreen() {
               />
             </Svg>
             <Text style={styles.audioPronounceText}>
-              粵語: {meta.jyutping || 'nyun5'} · 國語: {meta.pinyin || 'nuǎn'}
+              {meta.jyutping || meta.pinyin
+                ? `粵語: ${meta.jyutping || '—'} · 國語: ${meta.pinyin || '—'}`
+                : `點擊朗讀「${selectedChar}」`}
             </Text>
           </TouchableOpacity>
 
           <View style={styles.metaChip}>
             <Text style={styles.metaChipText}>
-              部首: {meta.radical} · 共 {totalStrokes || meta.strokes} 畫
+              {meta.radical !== '—'
+                ? `部首: ${meta.radical} · 共 ${totalStrokes || meta.strokes} 畫`
+                : `共 ${totalStrokes || meta.strokes} 畫`}
             </Text>
           </View>
         </View>
@@ -218,7 +295,13 @@ export default function StrokeOrderScreen() {
 
             {/* Stroke Status Label (Frame 11, 13, 15) */}
             <View style={styles.strokeStatusBox}>
-              {isFinished ? (
+              {isLoadingStroke ? (
+                <Text style={styles.strokeStatusText}>正在載入筆順資料……</Text>
+              ) : !strokeData ? (
+                <Text style={styles.notFoundText}>
+                  暫時搵唔到「{selectedChar}」嘅筆順資料，請檢查網絡後再試。
+                </Text>
+              ) : isFinished ? (
                 <Text style={styles.strokeStatusTextFinished}>
                   寫完了 · 共 {totalStrokes} 筆
                 </Text>
@@ -354,6 +437,77 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     color: '#6B7280',
+  },
+  searchCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 12,
+    marginTop: 6,
+    marginBottom: 4,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000000',
+    shadowOpacity: 0.03,
+    shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  searchLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#111111',
+    marginBottom: 8,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    height: 44,
+    borderWidth: 1.5,
+    borderColor: '#D1D5DB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    fontSize: 16,
+    color: '#111111',
+    backgroundColor: '#FAFAFC',
+  },
+  searchBtn: {
+    backgroundColor: '#111111',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  searchBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  searchHintText: {
+    fontSize: 11,
+    color: '#9CA3AF',
+    marginTop: 8,
+  },
+  searchResultText: {
+    fontSize: 12,
+    color: '#2563EB',
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  searchErrorText: {
+    fontSize: 12,
+    color: '#DC2626',
+    fontWeight: '700',
+    marginTop: 8,
+  },
+  notFoundText: {
+    fontSize: 12,
+    color: '#B91C1C',
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 18,
   },
   charStripWrapper: {
     marginVertical: 12,
